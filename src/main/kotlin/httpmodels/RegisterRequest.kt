@@ -1,0 +1,13 @@
+package com.example.models
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class RegisterRequest (
+    val username: String,
+    val password: String,
+){
+    override fun toString() : String{
+        return "Register request ($username,$password)"
+    }
+}

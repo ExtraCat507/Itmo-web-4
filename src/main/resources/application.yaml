@@ -1,0 +1,25 @@
+ktor:
+    application:
+        modules:
+            - com.example.ApplicationKt.module
+    deployment:
+        port: 4202
+
+    security:
+        jwt:
+            access:
+                secret: "super_secret_jwt_key"
+                issuer: "area_app_auth_service"
+                audience: "webapp"
+                realm: "ktor-auth"
+                ttl: "600000" # 10 min
+            refresh:
+                secret: "super_secret_refresh_jwt_key"
+                issuer: "area_app_auth_service"
+                audience: "webapp"
+                realm: "ktor-auth"
+                ttl: "604800000" # 7 days
+    database:
+        url: "jdbc:postgresql://localhost:5432/studs"
+        user: "s467467"
+        password: "OUldjWESCEtFYt1G"

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Auth Test + Check</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; }
+        input { margin: 5px; padding: 5px; }
+        button { margin: 5px; padding: 5px; cursor: pointer; }
+        pre { background: #f4f4f4; padding: 10px; border: 1px solid #ddd; }
+        .section { margin-bottom: 20px; border-bottom: 1px solid #ccc; padding-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="section">
+    <h2>Регистрация</h2>
+    <form id="registerForm">
+        <input id="regUser" placeholder="Логин" required>
+        <input id="regPass" type="password" placeholder="Пароль" required>
+        <button type="submit">Зарегистрироваться</button>
+    </form>
+</div>
+
+<div class="section">
+    <h2>Авторизация</h2>
+    <form id="loginForm">
+        <input id="logUser" placeholder="Логин" required>
+        <input id="logPass" type="password" placeholder="Пароль" required>
+        <button type="submit">Войти</button>
+    </form>
+</div>
+
+<div class="section">
+    <h2>Действия с аккаунтом</h2>
+    <button id="profileBtn" disabled>Профиль</button>
+    <button id="refreshBtn" disabled>Обновить access</button>
+    <button id="logoutBtn" disabled>Выйти</button>
+</div>
+
+<!-- NEW FORM START -->
+<div class="section">
+    <h2>Проверка координат (Check)</h2>
+    <form id="checkForm">
+        <!-- step="any" allows float numbers -->
+        <input id="checkX" type="number" step="any" placeholder="X" required>
+        <input id="checkY" type="number" step="any" placeholder="Y" required>
+        <input id="checkR" type="number" step="any" placeholder="R" required>
+        <button type="submit">Проверить</button>
+    </form>
+</div>
+<!-- NEW FORM END -->
+
+<h3>Результат:</h3>
+<pre id="output"></pre>
+
+<script>
+    let accessToken = null;       // объявляем один раз
+    let refreshToken = null;      // объявляем один раз
+
+    const out = document.getElementById("output");
+
+    function enableAuthButtons(state) {
+        document.getElementById("profileBtn").disabled = !state;
+        document.getElementById("refreshBtn").disabled = !state;
+        document.getElementById("logoutBtn").disabled = !state;
+    }
+
+    // ---------- REGISTER ----------
+    document.getElementById("registerForm").addEventListener("submit", async e => {
+        e.preventDefault();
+
+        const username = regUser.value;
+        const password = regPass.value;
+
+        try {
+            const resp = await fetch("/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await resp.json();
+            out.textContent = "Register:\n" + JSON.stringify(data, null, 2);
+        } catch (err) {
+            out.textContent = "Error: " + err;
+        }
+    });
+
+    // ---------- LOGIN ----------
+    document.getElementById("loginForm").addEventListener("submit", async e => {
+        e.preventDefault();
+
+        const username = logUser.value;
+        const password = logPass.value;
+
+        try {
+            const resp = await fetch("/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, password })
+            });
+
+            const data = await resp.json();
+
+            // СОХРАНЯЕМ токены
+            accessToken = data.access;
+            refreshToken = data.refresh;
+
+            if (accessToken && refreshToken) {
+                enableAuthButtons(true);
+                out.textContent = "Успешный вход\n" + JSON.stringify(data, null, 2);
+            } else {
+                out.textContent = "Ошибка входа\n" + JSON.stringify(data, null, 2);
+            }
+        } catch (err) {
+            out.textContent = "Error: " + err;
+        }
+    });
+
+    // ---------- PROFILE ----------
+    profileBtn.addEventListener("click", async () => {
+        try {
+            const resp = await fetch("/profile", {
+                headers: { "Authorization": "Bearer " + accessToken }
+            });
+            const data = await resp.json();
+            out.textContent = "Profile:\n" + JSON.stringify(data, null, 2);
+        } catch (err) {
+            out.textContent = "Error: " + err;
+        }
+    });
+
+    // ---------- REFRESH ----------
+    refreshBtn.addEventListener("click", async () => {
+        try {
+            const resp = await fetch("/auth/refresh", {
+                method: "POST",
+                headers: { "Authorization": "Bearer " + refreshToken }
+            });
+
+            const data = await resp.json();
+
+            if (data.access) {
+                accessToken = data.access;
+                out.textContent = "ACCESS обновлен:\n" + JSON.stringify(data, null, 2);
+            } else {
+                out.textContent = "Ошибка refresh\n" + JSON.stringify(data, null, 2);
+            }
+        } catch (err) {
+            out.textContent = "Error: " + err;
+        }
+    });
+
+    // ---------- LOGOUT ----------
+    logoutBtn.addEventListener("click", async () => {
+        try {
+            const resp = await fetch("/auth/logout", {
+                method: "POST",
+                headers: { "Authorization": "Bearer " + refreshToken }
+            });
+
+            accessToken = null;
+            refreshToken = null;
+            enableAuthButtons(false);
+
+            const data = await resp.json();
+            out.textContent = "Выход: " + JSON.stringify(data, null, 2);
+        } catch (err) {
+            out.textContent = "Error: " + err;
+        }
+    });
+
+    // ---------- CHECK (NEW FUNCTIONALITY) ----------
+    document.getElementById("checkForm").addEventListener("submit", async e => {
+        e.preventDefault();
+
+        // 1. Get values and convert to numbers (float)
+        const x = parseFloat(document.getElementById("checkX").value);
+        const y = parseFloat(document.getElementById("checkY").value);
+        const r = parseFloat(document.getElementById("checkR").value);
+
+        // 2. Prepare Headers
+        const headers = { "Content-Type": "application/json" };
+
+        // If user is logged in, attach the token automatically
+        if (accessToken) {
+            headers["Authorization"] = "Bearer " + accessToken;
+        }
+
+        try {
+            // 3. Send Request
+            const resp = await fetch("/check", {
+                method: "POST",
+                headers: headers,
+                body: JSON.stringify({ x: x, y: y, r: r })
+            });
+
+            const data = await resp.json();
+            out.textContent = "Check Result:\n" + JSON.stringify(data, null, 2);
+        } catch (err) {
+            out.textContent = "Check Error: " + err;
+        }
+    });
+
+</script>
+
+</body>
+</html>
